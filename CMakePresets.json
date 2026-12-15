@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "dev",
+      "displayName": "Development (Dev identity, auto-copy OFF)",
+      "description": "Builds 'FXfit Dev' in build/dev. Never copies plug-ins into the plug-in folders. The dependencies are fetched at the commits pinned in CMakeLists.txt.",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CHEEBOW_COPY_PLUGIN": "OFF",
+        "JUCE_COPY_PLUGIN_AFTER_BUILD": "OFF",
+        "CHEEBOW_FORBID_PLUGIN_COPY": "ON",
+        "CHEEBOW_DEV_IDENTITY": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev", "jobs": 8 }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } }
+  ]
+}

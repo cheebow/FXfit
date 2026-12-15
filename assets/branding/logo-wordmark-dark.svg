@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 737 260" width="737" height="260">
+  <!-- FXfit horizontal logo (for dark backgrounds). Text uses system fonts; outline it before release. -->
+  <defs>
+    <linearGradient id="fit" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="118" y2="0">
+      <stop offset="0" stop-color="#3f8cff"/>
+      <stop offset="1" stop-color="#5fe0a0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-28.44 -100.72) scale(0.56)">
+  <g transform="translate(140.08 235.43) scale(3.5314)">
+    <!-- a sound swells and ends exactly on the end marker (the end of the bar it fits) -->
+    <g fill="url(#fit)">
+      <rect x="0" y="44" width="10" height="12" rx="5"/>
+      <rect x="18" y="40" width="10" height="20" rx="5"/>
+      <rect x="36" y="35" width="10" height="30" rx="5"/>
+      <rect x="54" y="29" width="10" height="42" rx="5"/>
+      <rect x="72" y="22" width="10" height="56" rx="5"/>
+      <rect x="90" y="14" width="10" height="72" rx="5"/>
+      <rect x="108" y="5" width="10" height="90" rx="5"/>
+    </g>
+    <g fill="#5fe0a0">
+      <rect x="128" y="0" width="8" height="100" rx="4"/>
+      <path d="M128 4 Q128 0 132 0 H150 Q154 0 154 4 V18 Q154 22 150 22 H128 Z"/>
+    </g>
+  </g>
+  </g>
+  <text x="400" y="168" font-family="'Avenir Next', 'Helvetica Neue', Helvetica, Arial, sans-serif"
+        font-size="112" font-weight="800" font-style="italic" letter-spacing="6" fill="#f4f5fb">FXfit</text>
+</svg>

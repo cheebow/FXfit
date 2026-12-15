@@ -1,0 +1,2818 @@
+{
+  "schemaVersion": 1,
+  "name": "fxfit-vst3",
+  "description": "FXfit Dev の VST3 を、インストールせずに検証する (サンプルなしの範囲と、P2 のサンプルを埋め込んだ状態の fixture (fixtures/、tests/pluginlab/make_fixtures.py) を使う音・終点・状態のシナリオ。docs/DEVELOPMENT.md §4)。pluginlab run <このファイル> --plugin-root <ビルド>/FXfit_artefacts/Release --out <新しいフォルダー>",
+  "plugin": {
+    "format": "VST3",
+    "path": "VST3/FXfit Dev.vst3",
+    "expect": {
+      "bundleId": "info.cheebow.fxfit.dev",
+      "version": "0.1.1",
+      "name": "FXfit Dev"
+    }
+  },
+  "defaults": {
+    "sampleRate": 48000,
+    "maxBlockSize": 512,
+    "blocks": 256,
+    "timeoutSeconds": 60,
+    "offline": true
+  },
+  "cases": [
+    {
+      "name": "lifecycle-without-sample",
+      "description": "P1: サンプルを読み込んでいない (PluginLab はファイルを渡せない。サンプルを埋め込んだ状態は P2) ので、ノートオンでも無音。レイテンシーは 0",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 9600,
+              "type": "noteOn",
+              "note": 40,
+              "velocity": 20
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "notes",
+          "seconds": 2.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "notes",
+          "silent": true,
+          "finite": true
+        },
+        {
+          "do": "check",
+          "type": "latency",
+          "samples": {
+            "equals": 0
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "silent-without-midi",
+      "description": "MIDI がなければ無音",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "render",
+          "name": "idle",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "idle",
+          "silent": true,
+          "finite": true
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "state-roundtrip-parameters",
+      "description": "P1: 状態 (パラメーターだけ) を別のインスタンスへ復元すると、パラメーターが一致する。既定値のインスタンスとは違う (対照)。音の比較はサンプルを埋め込む P2 で",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Length"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Gain"
+          },
+          "normalized": 0.25
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Pitch"
+          },
+          "normalized": 0.75
+        },
+        {
+          "do": "captureParameters",
+          "name": "original"
+        },
+        {
+          "do": "saveState",
+          "name": "saved"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "loadState",
+          "name": "saved"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "captureParameters",
+          "name": "restored"
+        },
+        {
+          "do": "saveState",
+          "name": "savedAgain"
+        },
+        {
+          "do": "check",
+          "type": "parameters",
+          "of": [
+            "original",
+            "restored"
+          ],
+          "expect": "equal",
+          "compare": "both",
+          "tolerance": 0.0001
+        },
+        {
+          "do": "check",
+          "type": "state",
+          "of": [
+            "saved",
+            "savedAgain"
+          ],
+          "expect": "equal"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "captureParameters",
+          "name": "default"
+        },
+        {
+          "do": "check",
+          "type": "parameters",
+          "of": [
+            "default",
+            "restored"
+          ],
+          "expect": "different",
+          "compare": "normalized"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "block-sizes-and-rates",
+      "description": "P1: いろいろなブロックの長さとサンプルレートで、ノートと MIDI を受けても壊れない (サンプルなしなので無音)",
+      "maxBlockSize": 2048,
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 9600,
+              "type": "noteOn",
+              "note": 40,
+              "velocity": 20
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "varied",
+          "seconds": 2.0,
+          "blocks": [
+            64,
+            300,
+            1,
+            2048,
+            7
+          ]
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "varied",
+          "silent": true,
+          "finite": true
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "sample-rate-44100",
+      "sampleRate": 44100,
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 9600,
+              "type": "noteOn",
+              "note": 40,
+              "velocity": 20
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "r",
+          "seconds": 2.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "r",
+          "silent": true,
+          "finite": true,
+          "samples": {
+            "equals": 88200
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "sample-rate-96000",
+      "sampleRate": 96000,
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 9600,
+              "type": "noteOn",
+              "note": 40,
+              "velocity": 20
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "r",
+          "seconds": 2.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "r",
+          "silent": true,
+          "finite": true,
+          "samples": {
+            "equals": 192000
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "parameters-reach-the-plugin",
+      "description": "ホストから設定したパラメーターが届く",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Length"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Length"
+          },
+          "normalized": 1.0,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "normalized": 1.0,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Gain"
+          },
+          "normalized": 0.25
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Gain"
+          },
+          "normalized": 0.25,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Pitch"
+          },
+          "normalized": 0.75
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Pitch"
+          },
+          "normalized": 0.75,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "long-sysex-and-controllers",
+      "description": "長い SysEx と多数のコントローラーを渡しても壊れない (P1: サンプルなしなので無音)",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 69,
+              "velocity": 100
+            },
+            {
+              "at": 52800,
+              "type": "noteOff",
+              "note": 69
+            }
+          ]
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4000,
+              "type": "sysex",
+              "sizeBytes": 6000
+            },
+            {
+              "at": 20000,
+              "type": "sysex",
+              "sizeBytes": 65536
+            },
+            {
+              "at": 30000,
+              "type": "sysex",
+              "data": "7d 01 02 03"
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 20,
+              "value": 0,
+              "channel": 1
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 21,
+              "value": 5,
+              "channel": 2
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 22,
+              "value": 10,
+              "channel": 3
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 23,
+              "value": 15,
+              "channel": 4
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 24,
+              "value": 20,
+              "channel": 5
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 25,
+              "value": 25,
+              "channel": 6
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 26,
+              "value": 30,
+              "channel": 7
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 27,
+              "value": 35,
+              "channel": 8
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 28,
+              "value": 40,
+              "channel": 9
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 29,
+              "value": 45,
+              "channel": 10
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 30,
+              "value": 50,
+              "channel": 11
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 31,
+              "value": 55,
+              "channel": 12
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 32,
+              "value": 60,
+              "channel": 13
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 33,
+              "value": 65,
+              "channel": 14
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 34,
+              "value": 70,
+              "channel": 15
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 35,
+              "value": 75,
+              "channel": 16
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 36,
+              "value": 80,
+              "channel": 1
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 37,
+              "value": 85,
+              "channel": 2
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 38,
+              "value": 90,
+              "channel": 3
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 39,
+              "value": 95,
+              "channel": 4
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 40,
+              "value": 100,
+              "channel": 5
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 41,
+              "value": 105,
+              "channel": 6
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 42,
+              "value": 110,
+              "channel": 7
+            },
+            {
+              "at": 10000,
+              "type": "controller",
+              "controller": 43,
+              "value": 115,
+              "channel": 8
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "busy",
+          "seconds": 2.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "busy",
+          "silent": true,
+          "finite": true
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-restore-plays-embedded-sample",
+      "description": "P2: サンプルを埋め込んだ状態 (fixture。元のファイルはどこにもない) を復元すると鳴る。前半が無音、後半が 0.5 の素材を 1 Bar (120 BPM、48 kHz = 96000 サンプル) に収める: 音は素材の後半の位置から始まり、終点はノートから 96000 サンプル。保存し直した状態を別のインスタンスに復元すると、ビット単位で同じ音。復元しないインスタンスは無音 (対照)。段差の直後のピークは 0.531 (3 次 Hermite の補間の行き過ぎ。P1 の補間)",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/full-forward.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Repitch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "original",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "original",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "min": 52790,
+            "max": 52800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.49,
+            "max": 0.55
+          }
+        },
+        {
+          "do": "saveState",
+          "name": "saved"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "name": "saved"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "restored",
+          "seconds": 3.0
+        },
+        {
+          "do": "saveState",
+          "name": "savedAgain"
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "restored",
+          "with": {
+            "render": "original"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "check",
+          "type": "state",
+          "of": [
+            "saved",
+            "savedAgain"
+          ],
+          "expect": "equal"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "default",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "default",
+          "finite": true,
+          "silent": true
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "default",
+          "with": {
+            "render": "original"
+          },
+          "mode": "different",
+          "minAbsDifference": 0.1
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-start-end",
+      "description": "P2: START・END。範囲が素材の後半なら、ノートの位置から終点 (96000 サンプル) まで鳴り続ける。範囲が前半 (無音の部分) なら無音 (END の後ろの 0.5 を鳴らさない)",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "second",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "second",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/end-first-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "first",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "first",
+          "finite": true,
+          "silent": true
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-reverse",
+      "description": "P2: Reverse。素材の全体を逆に読む: 0.5 の部分 (後半) が先に鳴り、素材の真ん中で無音になる (補間の幅 ±3 サンプル)。範囲が後半だけなら、Reverse でも終点はノートから 96000 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/full-reverse.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "reversed",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "reversed",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "min": 52795,
+            "max": 52805
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "render",
+          "name": "settle",
+          "samples": 512
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "reversedEnd",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "reversedEnd",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-endpoint-44100",
+      "sampleRate": 44100,
+      "description": "P2: 終点 (44.1 kHz): 1 Bar = 88200 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 1000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "r",
+          "seconds": 2.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "r",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 1000
+          },
+          "lastSoundSample": {
+            "equals": 89199
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-endpoint-96000",
+      "sampleRate": 96000,
+      "description": "P2: 終点 (96 kHz): 1 Bar = 192000 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 1000,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "r",
+          "seconds": 2.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "r",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 1000
+          },
+          "lastSoundSample": {
+            "equals": 192999
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-endpoint-90bpm-3-4",
+      "description": "P2: 終点 (90 BPM、3/4): 1 Bar = 3 拍 = 2 秒 = 96000 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "transport",
+          "bpm": 90,
+          "timeSignature": [
+            3,
+            4
+          ]
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "r",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "r",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-midi-offsets",
+      "maxBlockSize": 2048,
+      "description": "P2: MIDI のオフセット: ブロックの長さが変わっても (1〜2048)、音はノートのサンプルから始まり、終点は 96000 サンプル後",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4801,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "odd",
+          "seconds": 3.0,
+          "blocks": [
+            64,
+            300,
+            1,
+            2048,
+            7
+          ]
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "odd",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4801
+          },
+          "lastSoundSample": {
+            "equals": 100800
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "zero",
+          "seconds": 3.0,
+          "blocks": [
+            7,
+            2048,
+            1,
+            300,
+            64
+          ]
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "zero",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 0
+          },
+          "lastSoundSample": {
+            "equals": 95999
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-swap-while-playing",
+      "description": "P2: 再生中のサンプルの入れ替え (状態の復元): 鳴っていた音は 2 ms (96 サンプル) 以内に消え、新しいサンプルはノートまで鳴らない。次のノートで新しいサンプルが鳴る",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/dc.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "before",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "before",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "peak": {
+            "min": 0.24,
+            "max": 0.26
+          }
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "render",
+          "name": "after",
+          "seconds": 0.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "after",
+          "finite": true,
+          "lastSoundSample": {
+            "max": 95
+          }
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "next",
+          "seconds": 2.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "next",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 0
+          },
+          "lastSoundSample": {
+            "equals": 95999
+          },
+          "peak": {
+            "min": 0.49,
+            "max": 0.55
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-invalid-states",
+      "description": "P2: 不正な状態: 正しい状態の後に、音声のチェックサムが合わない状態・1 バイト切り詰めた状態を渡すと、古いサンプルを鳴らさず無音。サンプルだけが壊れていればパラメーターは適用される。正しい状態で直る。Stretch の状態は、オフラインの処理では伸縮ができるのを待って鳴る (P3。終点はノートから 1 Bar)。状態を入れ替える前のノートは 2 ms (96 サンプル) 以内に消える",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/dc.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/damaged-checksum.state"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Repitch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 100,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "checksum",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "checksum",
+          "finite": true,
+          "silent": true
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/dc.state"
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/damaged-truncated.state"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 100,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "truncated",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "truncated",
+          "finite": true,
+          "silent": true
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 100,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "recovered",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "recovered",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 100
+          }
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/stretch.state"
+        },
+        {
+          "do": "render",
+          "name": "stretchFade",
+          "seconds": 0.1
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "stretchFade",
+          "finite": true,
+          "lastSoundSample": {
+            "max": 95
+          }
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Stretch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 100,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "stretch",
+          "seconds": 2.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "stretch",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 96099
+          }
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/no-sample.state"
+        },
+        {
+          "do": "render",
+          "name": "emptyFade",
+          "seconds": 0.1
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 100,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "empty",
+          "seconds": 1.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "empty",
+          "finite": true,
+          "silent": true
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p2-instances-in-turn",
+      "description": "P2: インスタンスを順に作り直しても、それぞれの状態のサンプルが鳴る (同時の複数インスタンスは、PluginLab が 1 つずつしか持てないので製品のテスト T17)",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/dc.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "a",
+          "seconds": 0.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "a",
+          "finite": true,
+          "peak": {
+            "min": 0.24,
+            "max": 0.26
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/start-second-half.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "b",
+          "seconds": 0.5
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "b",
+          "finite": true,
+          "peak": {
+            "min": 0.49,
+            "max": 0.55
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/dc.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 0,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "a2",
+          "seconds": 0.5
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "a2",
+          "with": {
+            "render": "a"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-original-wait",
+      "description": "P3: Original。1 秒の素材 (前半 0.5、後半 0.25) を 1 Bar (120 BPM = 2 秒) に: 1 秒待ってから元の速さで鳴り、終点はノートから 96000 サンプル。元の値のまま (補間なし)。状態を保存し直しても同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Original"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 52800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.4999,
+            "max": 0.5001
+          }
+        },
+        {
+          "do": "saveState",
+          "name": "a"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "name": "a"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "again",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "again",
+          "with": {
+            "render": "out"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-original-wait-reverse",
+      "description": "P3: Original + Reverse。待ってから鳴り、終点は同じ (終点で START の側が鳴る)",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait-reverse.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Original"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 52800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.4999,
+            "max": 0.5001
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-original-cut",
+      "description": "P3: Original。3 秒の素材 (最初の 1 秒 0.5、残り 0.25) を 2 秒に: 再生の向きの先頭の 1 秒を切り詰める (0.5 の部分は鳴らない)。ノートから鳴り、終点はノートから 96000 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-cut.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Original"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.2499,
+            "max": 0.2501
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-stretch",
+      "description": "P3: Stretch (x2、440 Hz)。オフラインの処理は伸縮を待って鳴る。終点はノートから 96000 サンプル",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-stretch.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Stretch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.3,
+            "max": 0.7
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-stretch-pitch",
+      "description": "P3: Stretch + Pitch +12。終点は同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-stretch-pitch.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Stretch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.3,
+            "max": 0.7
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "p3-stretch-reverse",
+      "description": "P3: Stretch + Reverse。終点は同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-stretch-reverse.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Mode"
+          },
+          "text": "Stretch"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "out",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "out",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.2,
+            "max": 0.7
+          }
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "d011-fadein-original-cut",
+      "description": "D-011: Original の切り詰め (p3-original-cut、Fade In より前の状態)。旧ステートでは Fade In が 0 % (読む前に 70 % にしたインスタンスでも)、音は P3 と同じ。50 % で先頭がフェードインし、終点 (ノートから 96000 サンプル) とピークは同じ。保存・復元で 50 % が戻り、同じ音。0 % に戻すと切り詰めの音とビット単位で同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.7
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-cut.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.0,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "cut",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "cut",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.2499,
+            "max": 0.2501
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-cut.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.5
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.5,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "faded",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "faded",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 100799
+          },
+          "peak": {
+            "min": 0.2499,
+            "max": 0.2501
+          }
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "faded",
+          "with": {
+            "render": "cut"
+          },
+          "mode": "different",
+          "minAbsDifference": 0.1
+        },
+        {
+          "do": "saveState",
+          "name": "a"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "name": "a"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "check",
+          "type": "parameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.5,
+          "tolerance": 0.0001
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "again",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "again",
+          "with": {
+            "render": "faded"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "name": "a"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "zero",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "zero",
+          "with": {
+            "render": "cut"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "d011-fadein-reverse-cut",
+      "description": "D-011: Reverse で切り詰め (再生の向きの先頭 = END の側)。50 % でフェードインし、終点は同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-cut.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "rcut",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "rcut",
+          "finite": true,
+          "notSilent": true,
+          "firstSoundSample": {
+            "equals": 4800
+          },
+          "lastSoundSample": {
+            "equals": 100799
+          }
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-cut.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Reverse"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 0.5
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "rfaded",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "rfaded",
+          "finite": true,
+          "notSilent": true,
+          "lastSoundSample": {
+            "equals": 100799
+          }
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "rfaded",
+          "with": {
+            "render": "rcut"
+          },
+          "mode": "different",
+          "minAbsDifference": 0.1
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "d011-fadein-no-cut-wait",
+      "description": "D-011: 切り詰めない Original (p3-original-wait) では、Fade In 100 % でも 0 % とビット単位で同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "zero",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "zero",
+          "finite": true,
+          "notSilent": true
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "full",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "full",
+          "with": {
+            "render": "zero"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    },
+    {
+      "name": "d011-fadein-no-cut-wait-reverse",
+      "description": "D-011: 切り詰めない Original (p3-original-wait-reverse) では、Fade In 100 % でも 0 % とビット単位で同じ",
+      "steps": [
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait-reverse.state"
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "zero",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "audio",
+          "render": "zero",
+          "finite": true,
+          "notSilent": true
+        },
+        {
+          "do": "destroy"
+        },
+        {
+          "do": "create"
+        },
+        {
+          "do": "transport",
+          "positionSamples": 0
+        },
+        {
+          "do": "loadState",
+          "file": "fixtures/vst3/p3-original-wait-reverse.state"
+        },
+        {
+          "do": "setParameter",
+          "parameter": {
+            "name": "Fade In"
+          },
+          "normalized": 1.0
+        },
+        {
+          "do": "prepare"
+        },
+        {
+          "do": "midi",
+          "events": [
+            {
+              "at": 4800,
+              "type": "noteOn",
+              "note": 60,
+              "velocity": 100
+            }
+          ]
+        },
+        {
+          "do": "render",
+          "name": "full",
+          "seconds": 3.0
+        },
+        {
+          "do": "check",
+          "type": "compare",
+          "render": "full",
+          "with": {
+            "render": "zero"
+          },
+          "mode": "exact"
+        },
+        {
+          "do": "destroy"
+        }
+      ]
+    }
+  ]
+}

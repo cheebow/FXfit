@@ -1,0 +1,38 @@
+{
+  "format": "cheebow.plugin",
+  "schemaVersion": 1,
+  "name": "FXfit",
+  "description": "Tempo-Synced FX Sampler",
+  "manufacturer": "CHEEBOW",
+  "manufacturerCode": "Chbw",
+  "pluginCode": "Fxft",
+  "devPluginCode": "Fxfd",
+  "bundleId": "info.cheebow.fxfit",
+  "version": "0.1.1",
+  "type": "instrument",
+  "formats": [
+    "AU",
+    "VST3",
+    "Standalone"
+  ],
+  "theme": {
+    "accentColor": "#5FE0A0",
+    "accentPartnerColor": "#5FE0A0"
+  },
+  "features": {},
+  "generated": {
+    "by": "CheebowAudioKit scripts/cheebow_new_plugin.py",
+    "generatorVersion": 1,
+    "kitCommit": "6fa6901c6c83e51dd9add3b2cfd71b299f21ca82",
+    "kitWorkingTreeDirty": false,
+    "date": "2026-12-08"
+  },
+  "derived": {
+    "cmakePrefix": "FXFIT",
+    "namespace": "fxfit",
+    "stateRoot": "FXFIT_STATE",
+    "devProductName": "FXfit Dev",
+    "devBundleId": "info.cheebow.fxfit.dev",
+    "auType": "aumu"
+  }
+}

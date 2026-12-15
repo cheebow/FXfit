@@ -1,0 +1,57 @@
+{
+ "schemaVersion": 1,
+ "name": "fxfit-au-template",
+ "description": "make_fixtures.py の雛形: 既定の状態を保存するだけ (ホストの形式の包みを得るため)",
+ "plugin": {
+  "format": "AU",
+  "path": "AU/FXfit Dev.component",
+  "expect": {
+   "bundleId": "info.cheebow.fxfit.dev",
+   "version": "0.1.1",
+   "name": "FXfit Dev",
+   "au": {
+    "type": "aumu",
+    "subtype": "Fxfd",
+    "manufacturer": "Chbw"
+   }
+  },
+  "au": {
+   "trustedTestBinary": true
+  }
+ },
+ "defaults": {
+  "sampleRate": 48000,
+  "maxBlockSize": 512,
+  "blocks": 256,
+  "timeoutSeconds": 60,
+  "offline": true
+ },
+ "cases": [
+  {
+   "name": "template",
+   "steps": [
+    {
+     "do": "create"
+    },
+    {
+     "do": "prepare"
+    },
+    {
+     "do": "check",
+     "type": "parameter",
+     "parameter": {
+      "name": "Mode"
+     },
+     "text": "Original"
+    },
+    {
+     "do": "saveState",
+     "name": "template"
+    },
+    {
+     "do": "destroy"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+0	id=play.length	versionHint=1	name=Length	min=0.000000000	max=5.000000000	interval=1.000000000	skew=1.000000000	symmetricSkew=0	default=2.000000000	label=	steps=6	discrete=1	boolean=0	automatable=1	meta=0	choices=1/4 Bar|1/2 Bar|1 Bar|2 Bars|4 Bars|8 Bars
+1	id=play.mode	versionHint=1	name=Mode	min=0.000000000	max=2.000000000	interval=1.000000000	skew=1.000000000	symmetricSkew=0	default=2.000000000	label=	steps=3	discrete=1	boolean=0	automatable=1	meta=0	choices=Stretch|Repitch|Original
+2	id=play.reverse	versionHint=1	name=Reverse	min=0.000000000	max=1.000000000	interval=1.000000000	skew=1.000000000	symmetricSkew=0	default=0.000000000	label=	steps=2	discrete=1	boolean=1	automatable=1	meta=0
+3	id=out.gain	versionHint=1	name=Gain	min=-24.000000000	max=6.000000000	interval=0.100000001	skew=1.000000000	symmetricSkew=0	default=0.000000358	label=dB	steps=2147483647	discrete=0	boolean=0	automatable=1	meta=0
+4	id=play.pitch	versionHint=1	name=Pitch	min=-12.000000000	max=12.000000000	interval=1.000000000	skew=1.000000000	symmetricSkew=0	default=0.000000000	label=st	steps=2147483647	discrete=0	boolean=0	automatable=1	meta=0
+5	id=play.fadeIn	versionHint=1	name=Fade In	min=0.000000000	max=100.000000000	interval=1.000000000	skew=1.000000000	symmetricSkew=0	default=0.000000000	label=%	steps=2147483647	discrete=0	boolean=0	automatable=1	meta=0
