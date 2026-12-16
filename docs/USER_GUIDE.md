@@ -2,7 +2,7 @@
 
 FXfit（エフエックスフィット）は、手持ちの効果音のサンプルを、曲のテンポに合わせて「狙った位置でぴったり終わる」ように鳴らす、macOS 用のサンプラー（プラグイン音源）です。**Drop. Fit. Done.** ファイルをドロップして、長さを選び、終わらせたい位置の手前に MIDI ノートを 1 個置くだけです。Riser（ライザー）の終わりをサビの頭に合わせる、という使い方が代表ですが、Reverse Cymbal や Impact の前の吸い込みなど、終わりを小節の頭に合わせたいサンプルなら同じように使えます。
 
-このガイドは v0.1.1 に対応しています。
+このガイドは v0.1.2 に対応しています。
 
 ## 1. FXfit でできること
 
@@ -546,7 +546,7 @@ FXfit には、専用のプリセットの機能（プリセットの一覧や�
 
 ![About の画面。版、動作中の形式と Mac の種類、ライセンス、製品ページとユーザーガイドのボタン、使っているソフトウェア、Check for Updates](images/guide/fxfit-about.png)
 
-- **版**: `Version 0.1.1` のように出ます。
+- **版**: `Version 0.1.2` のように出ます。
 - **動作中の形式**（`VST3`・`AU`・`Standalone`）、Mac の種類（`arm64`・`x86_64`）、macOS の版。上の画像は撮影用の道具で撮ったため、形式が `Plug-in` と出ています。
 - ライセンス、著作権、使っているソフトウェアとそのライセンス。
 - **Product Site**（製品ページ）と **User Guide**（このガイドの Web 版）: ブラウザーで開きます。
@@ -557,8 +557,8 @@ FXfit には、専用のプリセットの機能（プリセットの一覧や�
 
 | 表示 | 意味 |
 |---|---|
-| `You have the latest version (0.1.1).` | 最新の版を使っています |
-| `Version ... is available. You have 0.1.1.` | 新しい版があります。`Get It`（入手のページ）と `Release Notes`（リリースノート）のボタンが出ます |
+| `You have the latest version (0.1.2).` | 最新の版を使っています |
+| `Version ... is available. You have 0.1.2.` | 新しい版があります。`Get It`（入手のページ）と `Release Notes`（リリースノート）のボタンが出ます |
 | `Version ... is available, but it does not support this Mac ...` | 新しい版はありますが、お使いの Mac（macOS の版など）には対応していません |
 | `Could not check for updates. Check the internet connection and try again.` | 通信できませんでした |
 | `The version information could not be read. Try again later.` | 受け取った情報を読めませんでした |

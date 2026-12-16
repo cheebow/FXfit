@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)   # 3.25: CheebowAudioKit
 # Must come before project(): after it, CMake has already fixed the target to the macOS version of the build machine.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 
-project(FXfit VERSION 0.1.1 LANGUAGES C CXX)
+project(FXfit VERSION 0.1.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

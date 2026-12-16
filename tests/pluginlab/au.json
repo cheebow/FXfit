@@ -7,7 +7,7 @@
     "path": "AU/FXfit Dev.component",
     "expect": {
       "bundleId": "info.cheebow.fxfit.dev",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "name": "FXfit Dev",
       "au": {
         "type": "aumu",

@@ -7,7 +7,7 @@
   "path": "VST3/FXfit Dev.vst3",
   "expect": {
    "bundleId": "info.cheebow.fxfit.dev",
-   "version": "0.1.1",
+   "version": "0.1.2",
    "name": "FXfit Dev"
   }
  },
