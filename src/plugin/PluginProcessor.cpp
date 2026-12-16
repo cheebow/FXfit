@@ -9,6 +9,7 @@
 #include <cheebow/audio/plugin/MidiInput.h>
 
 #include <cmath>
+#include <tuple>
 
 namespace fxfit
 {
@@ -18,14 +19,16 @@ namespace pl = cheebow::audio::plugin;
 
 // ---- 状態の EXTRA の "sample" (サンプルの情報と START/END) ----
 // キーと意味は、公開した後は変えない (AGENTS.md「互換性の規則」)。
-juce::var sampleInfo (const SampleData& s, Selection sel)
+// 鳴らしているサンプルと、大きすぎて鳴らさずに持っている原本 (WithheldSample。D-017) で、同じ形に書く。
+template <typename Sample>
+juce::var sampleInfo (const Sample& s, int channels, Selection sel)
 {
     auto* o = new juce::DynamicObject();
     o->setProperty ("fileName", juce::String::fromUTF8 (s.fileName.c_str()));
     o->setProperty ("bytes", static_cast<juce::int64> (s.originalBytes.size()));
     o->setProperty ("sha256", juce::String (s.sha256));
     o->setProperty ("frames", static_cast<juce::int64> (s.frames));
-    o->setProperty ("channels", s.numChannels());
+    o->setProperty ("channels", channels);
     o->setProperty ("sampleRate", s.sampleRate);
     o->setProperty ("start", static_cast<juce::int64> (sel.start));
     o->setProperty ("end", static_cast<juce::int64> (sel.end));
@@ -45,9 +48,11 @@ bool isLowerHex64 (const juce::String& s)
     return s.length() == 64 && s.containsOnly ("0123456789abcdef");
 }
 
-/** EXTRA の情報とサンプルの区画を確かめ、デコードする。失敗なら理由 (英文)。 */
+/** EXTRA の情報とサンプルの区画を確かめ、デコードする。失敗なら理由 (英文)。大きすぎる値だけが理由なら、withheld に原本を入れる
+    (情報・大きさ・ハッシュ・形式・START/END の検査に通ったものだけ。壊れた状態は入れない)。 */
 juce::String restoreSample (const juce::var& info, std::span<const char> bytes, std::uint64_t serial,
-                            std::shared_ptr<const SampleData>& out, Selection& selection)
+                            std::shared_ptr<const SampleData>& out, Selection& selection,
+                            std::shared_ptr<const WithheldSample>& withheld)
 {
     if (info.getDynamicObject() == nullptr)
         return "its information is damaged";
@@ -68,13 +73,22 @@ juce::String restoreSample (const juce::var& info, std::span<const char> bytes, 
         return "the audio data is damaged (its checksum does not match)";
 
     auto decoded = decodeSample (std::move (data), name.toString(), serial, actualHash);
-    if (! decoded.ok())
+    if (! decoded.ok() && decoded.withheld == nullptr)
         return "the audio could not be decoded (" + decoded.error + ")";
-    const auto& d = *decoded.data;
-    if (d.frames != frames || d.numChannels() != channels || std::abs (d.sampleRate - static_cast<double> (rate)) > 1.0e-6)
+    const bool kept = decoded.withheld != nullptr;
+    const auto actualFrames = kept ? decoded.withheld->frames : decoded.data->frames;
+    const auto actualChannels = kept ? decoded.withheld->channels : decoded.data->numChannels();
+    const auto actualRate = kept ? decoded.withheld->sampleRate : decoded.data->sampleRate;
+    if (actualFrames != frames || actualChannels != channels || std::abs (actualRate - static_cast<double> (rate)) > 1.0e-6)
         return "the decoded audio does not match the saved information";
     if (start < 0 || end > frames || end - start < minimumSelectionFrames)
         return "the saved START/END are out of range";
+    if (kept)
+    {
+        decoded.withheld->selection = { start, end };
+        withheld = std::move (decoded.withheld);
+        return decoded.error;
+    }
 
     out = std::move (decoded.data);
     selection = { start, end };
@@ -239,8 +253,20 @@ void Processor::loadSample (const juce::File& file)
     loadPool.addJob ([this, file, request, serial] { finishLoad (request, loadSampleFile (file, serial)); });
 }
 
+juce::String Processor::describeFailureLocked (const juce::String& message) const
+{
+    // 文の形にそろえ、原本を持っているなら、失くなっていないことを添える (この後も、鳴らないことの理由が分かるように)
+    auto text = message.substring (0, 1).toUpperCase() + message.substring (1);
+    if (! text.endsWithChar ('.'))
+        text << ".";
+    if (withheld != nullptr)
+        text << " The sample saved in this project is too loud to play, but is still kept.";
+    return text;
+}
+
 void Processor::finishLoad (std::uint64_t request, LoadResult result)
 {
+    std::shared_ptr<const WithheldSample> released; // ロックの外で手放す (大きいことがある)
     {
         const std::lock_guard<std::mutex> lock (loadMutex);
         --pendingLoads;
@@ -252,27 +278,31 @@ void Processor::finishLoad (std::uint64_t request, LoadResult result)
                 lastError.clear();
                 // START/END は新しいファイルの全体 (仕様 §4.2)。ほかの設定はパラメーターなので、そのまま
                 handoff.publish (result.data, { 0, result.data->frames });
+                released = std::move (withheld); // 置き換えが成功した: 持っていた原本は要らない
                 dropStretchLocked();
             }
             else
             {
-                lastError = result.error; // 前のサンプルと設定を保つ
+                lastError = describeFailureLocked (result.error); // 前のサンプルと設定 (と、持っている原本) を保つ
             }
         }
     }
     result = {}; // 捨てた結果は、ここ (ワーカー) で解放する
+    released = nullptr;
     loadsDone.notify_all();
     sendChangeMessage();
 }
 
 void Processor::clearSample()
 {
+    std::shared_ptr<const WithheldSample> released;
     {
         const std::lock_guard<std::mutex> lock (loadMutex);
         ++latestRequest; // 読み込み中のものの結果を捨てる
         loadedFileName.clear();
         lastError.clear();
         handoff.publish (nullptr, {});
+        released = std::move (withheld); // 利用者が外した: 原本も持たない
         dropStretchLocked();
     }
     sendChangeMessage();
@@ -282,7 +312,7 @@ void Processor::reportError (const juce::String& message)
 {
     {
         const std::lock_guard<std::mutex> lock (loadMutex);
-        lastError = message;
+        lastError = describeFailureLocked (message);
     }
     sendChangeMessage();
 }
@@ -296,7 +326,7 @@ bool Processor::waitForLoads (int timeoutMilliseconds)
 Processor::LoadStatus Processor::loadStatus() const
 {
     const std::lock_guard<std::mutex> lock (loadMutex);
-    return { pendingLoads > 0, loadingName, loadedFileName, lastError, notice, noticeSerial };
+    return { pendingLoads > 0, loadingName, loadedFileName, lastError, notice, noticeSerial, withheld != nullptr };
 }
 
 Selection Processor::setSelection (Selection s)
@@ -494,19 +524,36 @@ Processor::StretchStatus Processor::stretchStatus() const
 void Processor::getStateInformation (juce::MemoryBlock& destData)
 {
     const juce::ScopedLock lock (stateLock);
-    const auto [s, sel] = handoff.snapshot(); // サンプルと選択範囲の組 (パラメーターと同じ時点)
+    std::shared_ptr<const SampleData> s;
+    Selection sel;
+    std::shared_ptr<const WithheldSample> kept;
+    {
+        const std::lock_guard<std::mutex> loadLock (loadMutex); // サンプルと原本の入れ替えは、どちらもこのロックの下 (片方だけ新しいものを見ない)
+        std::tie (s, sel) = handoff.snapshot(); // サンプルと選択範囲の組 (パラメーターと同じ時点)
+        kept = withheld;
+    }
 
     auto* extra = new juce::DynamicObject();
     const juce::var extraVar (extra);
+    const std::string* original = nullptr;
     if (s != nullptr)
-        extra->setProperty ("sample", sampleInfo (*s, sel));
+    {
+        extra->setProperty ("sample", sampleInfo (*s, s->numChannels(), sel));
+        original = &s->originalBytes;
+    }
+    else if (kept != nullptr)
+    {
+        // 大きすぎて鳴らさなかった素材 (D-017): 原本を、読んだときと同じ情報で書き戻す。保存しても失われない
+        extra->setProperty ("sample", sampleInfo (*kept, kept->channels, kept->selection));
+        original = &kept->originalBytes;
+    }
 
     juce::MemoryBlock kit;
     pl::saveState (stateFormat(), apvts, kit, extraVar);
 
     const std::span<const char> kitBytes (static_cast<const char*> (kit.getData()), kit.getSize());
-    const std::span<const char> sampleBytes = s != nullptr ? std::span<const char> (s->originalBytes.data(), s->originalBytes.size())
-                                                           : std::span<const char>();
+    const std::span<const char> sampleBytes = original != nullptr ? std::span<const char> (original->data(), original->size())
+                                                                  : std::span<const char>();
     destData.setSize (static_cast<std::size_t> (container::sizeFor (kitBytes.size(), sampleBytes.size())));
     container::write (static_cast<char*> (destData.getData()), kitBytes, sampleBytes);
 }
@@ -532,6 +579,7 @@ juce::String Processor::restoreState (const void* data, std::size_t sizeInBytes)
     bool haveParameters = false;
     pl::StateSnapshot snapshot;
     std::shared_ptr<const SampleData> restored;
+    std::shared_ptr<const WithheldSample> kept; // 大きすぎる値だけが理由で鳴らさない素材の原本 (適用の後は、前に持っていたもの)
     Selection selection;
 
     const auto parsed = container::parse ({ static_cast<const char*> (data), sizeInBytes });
@@ -558,8 +606,11 @@ juce::String Processor::restoreState (const void* data, std::size_t sizeInBytes)
             }
             else
             {
-                const auto why = restoreSample (info, parsed.sample, serial, restored, selection);
-                if (why.isNotEmpty())
+                const auto why = restoreSample (info, parsed.sample, serial, restored, selection, kept);
+                if (kept != nullptr)
+                    error = "The saved sample \"" + info["fileName"].toString().substring (0, 80) + "\" is not played: " + why
+                          + ". It is kept in the project.";
+                else if (why.isNotEmpty())
                     error = "The saved sample \"" + info["fileName"].toString().substring (0, 80) + "\" could not be restored: " + why + ".";
             }
         }
@@ -577,6 +628,7 @@ juce::String Processor::restoreState (const void* data, std::size_t sizeInBytes)
             {
                 error = "The saved state could not be restored: " + applied.error;
                 restored = nullptr;
+                kept = nullptr;
             }
         }
         const std::lock_guard<std::mutex> lock (loadMutex);
@@ -584,6 +636,7 @@ juce::String Processor::restoreState (const void* data, std::size_t sizeInBytes)
         loadedFileName = restored != nullptr ? juce::String::fromUTF8 (restored->fileName.c_str()) : juce::String();
         lastError = error;
         handoff.publish (restored, selection);
+        std::swap (withheld, kept); // 前の原本は、関数の終わりに (ロックの外で) 手放す
         dropStretchLocked();
     }
     sendChangeMessage();

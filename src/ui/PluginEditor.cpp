@@ -233,6 +233,7 @@ Editor::Editor (Processor& p)
     product.addChangeListener (this);
     notReadyShown = product.engineStatus().stretchNotReadyTriggers.load();
     outOfRangeShown = product.engineStatus().stretchOutOfRangeTriggers.load();
+    abnormalShown = product.engineStatus().abnormalOutputs.load();
     noticeShown = product.loadStatus().noticeSerial;
 
     // キーを受け取るのは文字の入力欄だけ。ほかの部品がフォーカスを受け取ったら content へ移す (キーはホストへ渡る)
@@ -364,7 +365,7 @@ void Editor::refreshSample()
 
     content.info.setText (s != nullptr ? sampleInfoText (*s) : juce::String ("No sample"), juce::dontSendNotification);
     content.info.setColour (juce::Label::textColourId, s != nullptr ? ui::themeOf (content).text : ui::themeOf (content).textSecondary);
-    content.clear.setEnabled (s != nullptr);
+    content.clear.setEnabled (s != nullptr || st.withheld); // 大きすぎて鳴らさない素材も、Clear で外せる (D-017)
     content.preview.setEnabled (s != nullptr);
     refreshMarkers();
     refreshMode();
@@ -399,6 +400,12 @@ void Editor::timerCallback()
     {
         outOfRangeShown = outOfRange;
         content.status.show ("A note was not played: Stretch is out of range for these settings", ui::StatusLine::Tone::error, 5000);
+    }
+
+    if (const auto abnormal = es.abnormalOutputs.load(); abnormal != abnormalShown)
+    {
+        abnormalShown = abnormal;
+        content.status.show ("The sound was stopped: its level was abnormal", ui::StatusLine::Tone::error, 5000);
     }
 
     refreshMarkers();

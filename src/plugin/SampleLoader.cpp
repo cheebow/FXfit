@@ -15,7 +15,7 @@ namespace fxfit
 {
 namespace
 {
-LoadResult failure (const juce::String& message) { return { nullptr, message }; }
+LoadResult failure (const juce::String& message) { return { nullptr, message, nullptr }; }
 
 std::unique_ptr<juce::AudioFormatReader> openReader (const std::string& bytes)
 {
@@ -90,16 +90,37 @@ LoadResult decodeSample (std::string bytes, const juce::String& fileName, std::u
             return failure ("The file is damaged (its audio could not be read).");
     }
 
-    // 有限でない値・非正規化数を 0 に (仕様 §7.3)
+    // 有限でない値・非正規化数を 0 に (仕様 §7.3)。有限でも大きすぎる値があれば断る (limits::maxAmplitude)。
+    // 読み込みと状態の復元の両方がここを通る。切り詰めも正規化もしない
+    float peak = 0.0f;
     for (auto& c : data->channels)
         for (auto& v : c)
-            if (! std::isfinite (v) || std::abs (v) < 1.0e-30f)
+        {
+            const float magnitude = std::abs (v);
+            if (! std::isfinite (v) || magnitude < 1.0e-30f)
                 v = 0.0f;
+            else if (magnitude > peak)
+                peak = magnitude;
+        }
+    if (peak > limits::maxAmplitude)
+    {
+        auto result = failure ("the audio is too loud to be valid (peak about +" + juce::String (juce::roundToInt (std::ceil (20.0 * std::log10 (static_cast<double> (peak)))))
+                                + " dBFS; the limit is about +24 dBFS)");
+        result.withheld = std::make_shared<WithheldSample>();
+        auto& w = *result.withheld;
+        w.fileName = data->fileName;
+        w.sha256 = sha256.empty() ? sha256Of (bytes) : std::move (sha256);
+        w.originalBytes = std::move (bytes);
+        w.frames = frames;
+        w.channels = channels;
+        w.sampleRate = rate;
+        return result; // デコードした音声は、ここで手放す
+    }
 
     data->peaks = makePeaks (data->channels, frames);
     data->sha256 = sha256.empty() ? sha256Of (bytes) : std::move (sha256);
     data->originalBytes = std::move (bytes);
-    return { std::move (data), {} };
+    return { std::move (data), {}, nullptr };
 }
 
 LoadResult loadSampleFile (const juce::File& file, std::uint64_t serial)

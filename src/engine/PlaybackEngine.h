@@ -130,6 +130,7 @@ struct EngineStatus
     std::atomic<std::uint64_t> stretchProvisionalTriggers { 0 }; // 目標の長さの違う処理済みデータで、暫定で鳴らした数
     std::atomic<std::uint64_t> stretchOutOfRangeTriggers { 0 };  // Stretch の範囲の外で、鳴らさなかった数
     std::atomic<std::uint64_t> originalEndedEarly { 0 };         // Original が、テンポの変化で終点より前に鳴り終わった数
+    std::atomic<std::uint64_t> abnormalOutputs { 0 };            // 出力が異常で、鳴っている音を終えた数 (maxOutput)
     std::atomic<double> bpm { 120.0 };
     std::atomic<int> numerator { 4 }, denominator { 4 };
     std::atomic<bool> tempoFromHost { false }, timeSigFromHost { false }, hostSynced { false };
@@ -157,6 +158,11 @@ public:
     static constexpr double minEndFadeSeconds = 0.00025;
     static constexpr double cutFadeSeconds = 0.002;   // 再トリガー・停止・不連続で古い音を消すフェード
     static constexpr double gainRampSeconds = 0.02;   // Gain の平滑化
+    /** 最終の出力 (Gain の後) の異常の判定 (D-017): 有限でないか、絶対値が 64 (約 +36.12 dBFS) を超える。ちょうど 64 は通す。読み込める最大の素材 (16) に、
+        Gain の最大 (約 2 倍) と補間・伸縮の行き過ぎ (2 倍まで見込む) を掛けた大きさ。ふつうの音では起きない。1 フレームでも左右のどちらかが
+        異常なら、そのフレームから左右とも 0 にし、鳴っている音を終える (ホストに異常な値を 1 つも渡さない)。次のトリガーからは普通に鳴る。
+        判定はサンプル単位で、ブロックの分け方によらない。切り詰め・リミッターではないので、ふつうの音は変わらない。 */
+    static constexpr float maxOutput = 64.0f;
 
     void prepare (double sampleRate) noexcept;
     /** 全部の音を、フェードなしで止める (オーディオの処理が止まっているときに)。 */
@@ -219,6 +225,8 @@ private:
     int renderPhased (Voice& v, float* left, float* right, int from, int stop, double boundary, const BlockTiming& timing) noexcept;
     int renderOriginal (Voice& v, float* left, float* right, int from, int stop, double boundary) noexcept;
     void renderCut (Voice& v, float* left, float* right, int from, int to) noexcept;
+    /** [from, to) を描く: ボイス、Gain、出力の判定 (maxOutput)。 */
+    void renderSegment (float* left, float* right, int from, int to, const BlockTiming& timing) noexcept;
     float readFrame (const Voice& v, int channel, double offset, double speed) const noexcept;
     void writeFrame (Voice& v, float* left, float* right, int n, double source, double envelope, double speed) noexcept;
 

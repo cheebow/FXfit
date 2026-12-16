@@ -26,7 +26,7 @@ FXfit: Tempo-Synced FX Sampler macOS 用のプラグイン（AU / VST3 / Standal
 | `src/ui/TimelineView.{h,cpp}` | 再生タイムライン（表示だけ。終点の後ろの素材も） |
 | `src/ui/Logo.{h,cpp}`、`assets/branding/`、`tools/branding/` | ロゴのマークとアイコン。シリーズの様式に合わせる（`docs/BRANDING.md`）。SVG は `tools/branding/make_assets.py`、PNG と `.icns` は `scripts/make_icons.sh` |
 | `src/plugin/StretchRenderer.{h,cpp}` | Stretch の処理済みデータ（Rubber Band。FXtend から移植）と、それを作る低い優先度のスレッド |
-| `tests/ProductTests.cpp`、`tests/P2Tests.cpp`、`tests/P3Tests.cpp`、`tests/P4Tests.cpp`、`tests/StateCompatTests.cpp`、`tests/TestSupport.h` | 製品のテスト（P1 の範囲と About、P2 の状態・受け渡し・競合・画面、P3 の Original・Detect・Stretch・評価・画面、P4 の Detect Peak と終点のフェード・範囲とサンプルの対応・複数のインスタンス、Fade In を足す前の状態の互換）。機能を足したら、テストを足す |
+| `tests/ProductTests.cpp`、`tests/P2Tests.cpp`、`tests/P3Tests.cpp`、`tests/P4Tests.cpp`、`tests/StateCompatTests.cpp`、`tests/SampleLevelTests.cpp`、`tests/TestSupport.h` | 製品のテスト（P1 の範囲と About、P2 の状態・受け渡し・競合・画面、P3 の Original・Detect・Stretch・評価・画面、P4 の Detect Peak と終点のフェード・範囲とサンプルの対応・複数のインスタンス、Fade In を足す前の状態の互換、大きすぎる値の素材の拒否と原本の保持、出力の異常の判定）。機能を足したら、テストを足す |
 | `tests/pluginlab/` | PluginLab のシナリオ（VST3・AU）、サンプルを埋め込んだ状態の fixture（`fixtures/`。`make_fixtures.py` で作る）、その雛形のシナリオ（`templates/`） |
 
 生成したときの仮の音源・Factory プリセット・共通プリセット管理は、P1 で外した（`docs/DECISIONS.md` の D-002・D-003）。
@@ -63,6 +63,7 @@ FXfit: Tempo-Synced FX Sampler macOS 用のプラグイン（AU / VST3 / Standal
   パラメーターの部分（Kit の状態）が壊れている・新しすぎるなら、パラメーターは変えない（Kit が守る）。
 - **状態の入れ物とサンプル**（D-004）: 入れ物 `FXFT`（版 1）の配置と、EXTRA の `sample` のキー（`fileName`、`bytes`、`sha256`、`frames`、
   `channels`、`sampleRate`、`start`、`end`）と意味を変えない。サンプルを復元できない状態では、**前のサンプルを鳴らさない**（無音にしてエラーを出す）。
+  大きすぎる値だけが理由のときは、原本（`WithheldSample`）を持ち、保存で書き戻す。オーディオスレッドに渡さない（`docs/DECISIONS.md` D-017）。
   上限（入れ物 128 MiB、Kit の部分 1 MiB）は、読み込みの上限と揃えてある。
 - **音**: DSP の変更で、保存したプロジェクトの音（終点の位置を含む）を意図せず変えない。変わるなら、その事実と理由を `docs/DECISIONS.md` に書く。
 

@@ -88,6 +88,7 @@ public:
         return content.startLabel.getText() + " | " + content.endLabel.getText() + " | " + content.rangeLabel.getText();
     }
     juce::TextButton& previewForTests() noexcept { return content.preview; }
+    juce::TextButton& clearForTests() noexcept { return content.clear; }
     juce::TextButton& resetForTests() noexcept { return content.reset; }
     juce::TextButton& detectOnsetForTests() noexcept { return content.detectOnset; }
     juce::TextButton& detectPeakForTests() noexcept { return content.detectPeak; }
@@ -134,7 +135,7 @@ private:
     cheebow::audio::ui::LookAndFeel lookAndFeel;
     Content content;
     std::unique_ptr<juce::FileChooser> chooser;
-    std::uint64_t notReadyShown = 0, outOfRangeShown = 0, noticeShown = 0;
+    std::uint64_t notReadyShown = 0, outOfRangeShown = 0, abnormalShown = 0, noticeShown = 0;
     bool shownLoading = false;
     juce::String shownError, shownFile, tempoText;
     std::unique_ptr<cheebow::audio::ui::KeyboardFocusGuard> focusGuard;

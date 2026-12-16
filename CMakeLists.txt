@@ -190,7 +190,7 @@ cheebow_product_verify_copy_targets(FXfit COPY_VARIABLE CHEEBOW_COPY_PLUGIN)
 
 if(FXFIT_BUILD_TESTS)
     enable_testing()
-    cheebow_add_plugin_tests(fxfit_tests PLUGIN FXfit SOURCES tests/ProductTests.cpp tests/P2Tests.cpp tests/P3Tests.cpp tests/P4Tests.cpp tests/StateCompatTests.cpp tests/TestSupport.h)
+    cheebow_add_plugin_tests(fxfit_tests PLUGIN FXfit SOURCES tests/ProductTests.cpp tests/P2Tests.cpp tests/P3Tests.cpp tests/P4Tests.cpp tests/StateCompatTests.cpp tests/SampleLevelTests.cpp tests/TestSupport.h)
     target_compile_definitions(fxfit_tests PRIVATE
         FXFIT_EXPECTED_PARAMS="${CMAKE_CURRENT_SOURCE_DIR}/tests/expected_parameters.txt"
         FXFIT_PLUGINLAB_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/pluginlab/fixtures")

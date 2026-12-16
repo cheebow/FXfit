@@ -39,7 +39,8 @@
 
 - `ctest --preset dev`（または `scripts/kit.sh check quick`）。テストは `tests/ProductTests.cpp`（P1 の範囲）、`tests/P2Tests.cpp`（状態・受け渡し・競合・画面）、
   `tests/P3Tests.cpp`（Original・Detect・Stretch・評価の測定値（ログに出る）・画面）、`tests/P4Tests.cpp`（Detect Peak と終点のフェード、範囲とサンプルの対応、複数のインスタンスの Stretch、補間の表）、
-  `tests/StateCompatTests.cpp`（旧ステートの互換: Fade In を足す前の状態を、PluginLab の VST3 の fixture から取り出して読む。D-011）。
+  `tests/StateCompatTests.cpp`（旧ステートの互換: Fade In を足す前の状態を、PluginLab の VST3 の fixture から取り出して読む。D-011）、
+  `tests/SampleLevelTests.cpp`（大きすぎる値の素材の拒否、原本の保持、出力の異常の判定。D-017）。
   CTest の `fxfit_tests`。一時ファイルは `TMPDIR` の下に作り、最後に消す。
 - パラメーターの表を意図して変えたら: `FXFIT_UPDATE_EXPECTED=1` を付けてテストを 1 回実行し、`tests/expected_parameters.txt` の
   差分を確かめてからコミットする（公開したので、既存の行は変えない。足すのは末尾だけ。`AGENTS.md` の互換性の規則）。

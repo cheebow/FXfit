@@ -15,6 +15,7 @@
 //       (復元の後に古い読み込みが完了しても、上書きしない)。
 //       サンプルを復元できなければ、古いサンプルを鳴らさない: サンプルを外し (無音)、理由を loadStatus().error に出す。
 //       パラメーターの部分が読めれば、パラメーターは適用する。
+//       理由が「大きすぎる値」だけなら (ほかの検査は全部通った)、原本を withheld に持ち、保存で書き戻す (D-017)。
 //   - Stretch (P3、D-005): 処理済みデータは StretchWorker (低い優先度のスレッド 1 本) が作り、stretchHandoff (サンプルと同じ
 //     寿命の管理。オーディオスレッドが使い終わるまで手放さない) で渡す。依頼はメッセージスレッドのタイマー (20 Hz) が、今の設定と
 //     テンポから必要な鍵を求め、同じ鍵が 120 ms 続いてから出す (ドラッグや連続の変更で依頼を出しすぎない)。新しい依頼は古い処理を
@@ -103,6 +104,7 @@ public:
         juce::String error;       // 最後の読み込み・復元の失敗 (成功したら空)
         juce::String notice;      // 最後の知らせ (検出の結果など)。noticeSerial が変わったら出す
         std::uint64_t noticeSerial = 0;
+        bool withheld = false;    // 大きすぎて鳴らさない素材の原本を持っている (状態の保存で書き戻す。D-017)
     };
     LoadStatus loadStatus() const;
 
@@ -163,6 +165,7 @@ public:
 private:
     void timerCallback() override;
     void finishLoad (std::uint64_t request, LoadResult result);
+    juce::String describeFailureLocked (const juce::String& message) const; // loadMutex の下で
     void dropStretchLocked();                           // loadMutex の下で: サンプルが変わった
     bool requestStretchLocked (const StretchKey& key, const std::shared_ptr<const SampleData>& source); // loadMutex の下で
     void stretchFinished (std::uint64_t generation, const StretchKey& key, std::shared_ptr<const SampleData> result, StretchStats stats);
@@ -195,6 +198,9 @@ private:
     int pendingLoads = 0;                   // loadMutex
     juce::String loadedFileName, lastError, loadingName, notice; // loadMutex
     std::uint64_t noticeSerial = 0;          // loadMutex
+    // 状態にあったが、大きすぎる値のために鳴らさない素材の原本 (D-017)。あるとき、handoff のサンプルは必ず nullptr。オーディオスレッドは
+    // 触れない。Clear・読み込みの成功・次の状態の復元で手放す。読み込みの失敗では保つ
+    std::shared_ptr<const WithheldSample> withheld; // loadMutex
     std::condition_variable loadsDone;
 
     // Stretch の依頼 (loadMutex)

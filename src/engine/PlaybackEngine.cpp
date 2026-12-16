@@ -388,6 +388,37 @@ void PlaybackEngine::renderCut (Voice& v, float* left, float* right, int from, i
         v.active = false;
 }
 
+void PlaybackEngine::renderSegment (float* left, float* right, int from, int to, const BlockTiming& timing) noexcept
+{
+    const bool wasActive = main.active, wasRecorded = main.isRecorded;
+    renderVoice (main, left, right, from, to, timing);
+    renderCut (tail, left, right, from, to);
+
+    bool silenced = false;
+    for (int n = from; n < to; ++n)
+    {
+        if (gainRampRemaining > 0)
+            gainCurrent = --gainRampRemaining == 0 ? gainTarget : gainCurrent + gainStep;
+        left[n] *= gainCurrent;
+        right[n] *= gainCurrent;
+        // NaN は比較が偽になるので、「範囲の中」でないものを異常とする
+        if (! silenced && ! (std::abs (left[n]) <= maxOutput && std::abs (right[n]) <= maxOutput))
+        {
+            silenced = true;
+            main.active = false;
+            tail.active = false;
+            if (wasActive && wasRecorded)
+            {
+                record.endBoundary = processed + n;
+                record.finishedAtEnd = false;
+            }
+            engineStatus.abnormalOutputs.fetch_add (1, std::memory_order_relaxed);
+        }
+        if (silenced)
+            left[n] = right[n] = 0.0f;
+    }
+}
+
 void PlaybackEngine::process (float* left, float* right, int numSamples, const BlockTiming& timing, const EngineEvent* events,
                               int numEvents, const SampleData* sample, Selection selection, const SampleData* stretched,
                               const TriggerSettings& settings, float gainLinear) noexcept
@@ -404,23 +435,9 @@ void PlaybackEngine::process (float* left, float* right, int numSamples, const B
     else if (main.active && main.data != sample)
         cut (main, 0); // サンプルが入れ替わった (仕様 §4.2)
 
-    int position = 0;
-    for (int i = 0; i < numEvents; ++i)
-    {
-        const int at = std::clamp (events[i].offset, position, numSamples);
-        renderVoice (main, left, right, position, at, timing);
-        renderCut (tail, left, right, position, at);
-        position = at;
-
-        if (events[i].type == EngineEvent::Type::trigger)
-            trigger (at, timing, sample, selection, stretched, settings);
-        else
-            cut (main, at);
-    }
-    renderVoice (main, left, right, position, numSamples, timing);
-    renderCut (tail, left, right, position, numSamples);
-
-    // Gain (仕様 §5.3: 再生中も短い平滑化で反映する)
+    // Gain (仕様 §5.3: 再生中も短い平滑化で反映する)。掛けるのは renderSegment
+    if (! std::isfinite (gainLinear))
+        gainLinear = gainInitialised ? gainTarget : 1.0f; // 有限でない値を平滑化に残さない
     if (! gainInitialised)
     {
         gainCurrent = gainTarget = gainLinear;
@@ -432,15 +449,20 @@ void PlaybackEngine::process (float* left, float* right, int numSamples, const B
         gainRampRemaining = gainRampLength;
         gainStep = (gainTarget - gainCurrent) / static_cast<float> (gainRampLength);
     }
-    for (int n = 0; n < numSamples; ++n)
+
+    int position = 0;
+    for (int i = 0; i < numEvents; ++i)
     {
-        if (gainRampRemaining > 0)
-        {
-            gainCurrent = --gainRampRemaining == 0 ? gainTarget : gainCurrent + gainStep;
-        }
-        left[n] *= gainCurrent;
-        right[n] *= gainCurrent;
+        const int at = std::clamp (events[i].offset, position, numSamples);
+        renderSegment (left, right, position, at, timing);
+        position = at;
+
+        if (events[i].type == EngineEvent::Type::trigger)
+            trigger (at, timing, sample, selection, stretched, settings);
+        else
+            cut (main, at);
     }
+    renderSegment (left, right, position, numSamples, timing);
 
     previousBlockSamples = numSamples;
     processed += numSamples;
