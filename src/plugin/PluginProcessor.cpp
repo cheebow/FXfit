@@ -64,6 +64,10 @@ juce::String restoreSample (const juce::var& info, std::span<const char> bytes, 
         || ! readInteger (info["frames"], frames) || ! readInteger (info["channels"], channels)
         || ! readInteger (info["start"], start) || ! readInteger (info["end"], end))
         return "its information is damaged";
+    // START/END が保存したフレーム数に収まらなければ、音声のコピー・ハッシュ・デコードの前に断る。フレーム数そのものが
+    // 音声と合っているかは、デコードの後で確かめる (合わなければ断るので、ここで収まった START/END は実際の音声にも収まる)
+    if (start < 0 || end > frames || end - start < minimumSelectionFrames)
+        return "the saved START/END are out of range";
     if (bytes.empty() || size != static_cast<juce::int64> (bytes.size()))
         return "the audio data is missing or has the wrong size";
 
@@ -81,8 +85,6 @@ juce::String restoreSample (const juce::var& info, std::span<const char> bytes, 
     const auto actualRate = kept ? decoded.withheld->sampleRate : decoded.data->sampleRate;
     if (actualFrames != frames || actualChannels != channels || std::abs (actualRate - static_cast<double> (rate)) > 1.0e-6)
         return "the decoded audio does not match the saved information";
-    if (start < 0 || end > frames || end - start < minimumSelectionFrames)
-        return "the saved START/END are out of range";
     if (kept)
     {
         decoded.withheld->selection = { start, end };

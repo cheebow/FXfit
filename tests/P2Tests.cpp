@@ -66,6 +66,13 @@ void setInfo (juce::var& extra, const char* key, const juce::var& value)
         o->setProperty (key, value);
 }
 
+juce::var infoOf (const juce::MemoryBlock& state)
+{
+    juce::var extra;
+    editedState (state, [&extra] (juce::var& e) { extra = e; });
+    return extra["sample"];
+}
+
 void putU64 (std::string& s, std::size_t at, std::uint64_t v)
 {
     for (int i = 0; i < 8; ++i)
@@ -428,6 +435,60 @@ struct P2Tests final : juce::UnitTest
                 const auto before = p.sample();
                 expectEquals (p.restoreState (nullptr, 0), juce::String());
                 expect (p.sample() == before);
+            }
+        }
+
+        beginTest ("T14 (state): START/END that cannot fit the saved frame count are refused before the audio is copied, hashed or decoded");
+        {
+            Processor source;
+            expect (load (source, rampFile));
+            source.setSelection ({ 100, 90000 });
+            const auto good = stateOf (source);
+            const auto frames = (juce::int64) infoOf (good)["frames"];
+            expect (frames > 1000);
+            const auto other = writeAudio ("other-range.wav", false, 1, 48000.0, 4800, 16, [] (int, std::int64_t) { return 0.7f; });
+            // 音声のデータも壊れている (チェックサムが合わない)。範囲を先に見れば、その理由は START/END になる
+            const std::string garbage (4096, 'x');
+            const auto rangeOnly = [&] (juce::int64 start, juce::int64 end) {
+                return editedState (good, [&] (juce::var& e) {
+                    setInfo (e, "start", start);
+                    setInfo (e, "end", end);
+                    setInfo (e, "bytes", (juce::int64) garbage.size());
+                }, &garbage);
+            };
+            const std::pair<juce::String, std::pair<juce::int64, juce::int64>> refused[] {
+                { "a negative START", { -1, 1000 } },
+                { "a negative END", { 0, -5 } },
+                { "END before START", { 2000, 1000 } },
+                { "END one past the last frame", { 0, frames + 1 } },
+                { "a huge END", { 0, (juce::int64) 999999999999999999LL } },
+                { "one frame (below the minimum width)", { 500, 501 } },
+                { "START equal to END", { 500, 500 } },
+            };
+            for (const auto& [what, range] : refused)
+            {
+                Processor p;
+                expect (load (p, other));
+                const auto error = restore (p, rangeOnly (range.first, range.second));
+                expect (error.contains ("START/END are out of range"), what + ": " + error);
+                expect (p.sample() == nullptr, what + ": the old sample is removed");
+                expectEquals (p.loadStatus().error, error);
+                expectSilentNote (p, what);
+            }
+
+            // 範囲の端と最小の幅は受け付け、保存し直しても同じ (音声は正しいもの)
+            for (const auto [start, end] : { std::pair<juce::int64, juce::int64> { 0, frames }, std::pair<juce::int64, juce::int64> { frames - 2, frames },
+                                             std::pair<juce::int64, juce::int64> { 0, 2 }, std::pair<juce::int64, juce::int64> { 1000, 1002 } })
+            {
+                const auto what = juce::String (start) + ".." + juce::String (end);
+                Processor p;
+                expectEquals (restore (p, editedState (good, [&] (juce::var& e) { setInfo (e, "start", start); setInfo (e, "end", end); })), juce::String(), what);
+                expect (p.sample() != nullptr && p.selection() == Selection { start, end }, what);
+                Processor q;
+                expectEquals (restore (q, stateOf (p)), juce::String(), what + " again");
+                expect (q.selection() == Selection { start, end }, what + " again");
+                expectEquals ((juce::int64) infoOf (stateOf (q))["start"], start);
+                expectEquals ((juce::int64) infoOf (stateOf (q))["end"], end);
             }
         }
 
